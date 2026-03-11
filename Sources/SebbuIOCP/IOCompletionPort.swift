@@ -1,5 +1,4 @@
 #if os(Windows)
-import CSebbuIOCP
 import WinSDK
 
 /// A wrapper around a Windows I/O Completion Port (IOCP).

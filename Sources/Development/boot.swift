@@ -26,6 +26,7 @@ struct Driver {
     public static func main() throws {
         try readFileExample(usingWaitMany: true)
         try eventloopExample()
+        try tcpEchoServerExample()
         test()
         print("?")
         Thread.sleep(forTimeInterval: 2.1)

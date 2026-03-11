@@ -6,7 +6,6 @@ import PackageDescription
 let package = Package(
     name: "sebbu-iocp",
     products: [
-        // Products define the executables and libraries a package produces, making them visible to other packages.
         .library(
             name: "SebbuIOCP",
             targets: ["SebbuIOCP"]
@@ -14,15 +13,9 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "CSebbuIOCP",
+            name: "SebbuIOCP",
             linkerSettings: [
                 .linkedLibrary("ws2_32")
-            ]
-        ),
-        .target(
-            name: "SebbuIOCP",
-            dependencies: [
-                "CSebbuIOCP"
             ]
         ),
         .executableTarget(

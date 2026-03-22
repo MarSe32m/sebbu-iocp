@@ -46,12 +46,12 @@ public final class Eventloop: Sendable {
         pointer.initialize(to: operation)
         let context = allocateContext(operation)
         let overlapped = UnsafeMutableRawPointer(context).assumingMemoryBound(to: OVERLAPPED.self)
-        try iocp.post(bytesTransferred: 1, key: 2, overlapped: overlapped)
+        let _ = try iocp.post(bytesTransferred: 1, key: 2, overlapped: overlapped)
     }
 
     public func stop() {
         running.store(false, ordering: .relaxed)
-        try? iocp.post()
+        let _ = try? iocp.post()
     }
 
     private func run() {

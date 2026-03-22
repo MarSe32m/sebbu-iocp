@@ -10,7 +10,7 @@ func readFileExample(usingWaitMany: Bool) throws {
     let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: 128, alignment: 1)
     var offset: UInt64 = 0
     var overlapped = OVERLAPPED()
-    try iocp.readFile(handle: file, buffer: buffer, offset: offset, overlapped: &overlapped)
+    let _ = try iocp.readFile(handle: file, buffer: buffer, bytesRead: nil, offset: offset, overlapped: &overlapped)
     if usingWaitMany {
         var done = false
         while !done {
@@ -36,7 +36,7 @@ func readFileExample(usingWaitMany: Bool) throws {
                             //    done = true
                             //    continue
                             //}
-                            try iocp.readFile(handle: file, buffer: buffer, offset: offset, overlapped: overlapped)
+                            let _ = try iocp.readFile(handle: file, buffer: buffer, bytesRead: nil, offset: offset, overlapped: overlapped)
                         }
                     }
                 }
@@ -58,7 +58,7 @@ func readFileExample(usingWaitMany: Bool) throws {
                 offset += UInt64(completion.bytes)
                 //if completion.bytes < buffer.count { break }
                 //if completion.bytes == 0 { break }
-                try iocp.readFile(handle: file, buffer: buffer, offset: offset, overlapped: overlapped)
+                let _ = try iocp.readFile(handle: file, buffer: buffer, bytesRead: nil, offset: offset, overlapped: overlapped)
             }
         }
     }

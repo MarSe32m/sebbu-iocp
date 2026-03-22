@@ -120,7 +120,7 @@ func tcpEchoServerExample() throws {
     var acceptSocket = WSASocketW(AF_INET, SOCK_STREAM, IPPROTO_TCP.rawValue, nil, 0, DWORD(WSA_FLAG_OVERLAPPED))
     let addressBuffer: UnsafeMutableRawBufferPointer = .allocate(byteCount: (MemoryLayout<sockaddr_storage>.size + 16) * 2, alignment: 1)
     var acceptOverlap: OVERLAPPED = OVERLAPPED()
-    try iocp.accept(listenSocket: listenSocket, acceptSocket: acceptSocket, addressBuffer: addressBuffer, overlapped: &acceptOverlap)
+    let _ = try iocp.accept(listenSocket: listenSocket, acceptSocket: acceptSocket, addressBuffer: addressBuffer, overlapped: &acceptOverlap)
     Thread.detachNewThread {
         clientFunction()
     }
@@ -137,12 +137,12 @@ func tcpEchoServerExample() throws {
             connections[acceptSocket] = .receiving(buffer: bagOfBytes)
             let overlapped = UnsafeMutablePointer<OVERLAPPED>.allocate(capacity: 1)
             overlapped.initialize(to: OVERLAPPED())
-            try iocp.receive(socket: acceptSocket, buffers: bagOfBytes.wsaBufForReceiving, flags: 0, overlapped: overlapped)
+            let _ = try iocp.receive(socket: acceptSocket, buffers: bagOfBytes.wsaBufForReceiving, bytesReceived: nil, flags: 0, overlapped: overlapped)
 
             // Post new accept
             acceptSocket = WSASocketW(AF_INET, SOCK_STREAM, IPPROTO_TCP.rawValue, nil, 0, DWORD(WSA_FLAG_OVERLAPPED))
             acceptOverlap = OVERLAPPED()
-            try iocp.accept(listenSocket: listenSocket, acceptSocket: acceptSocket, addressBuffer: addressBuffer, overlapped: &acceptOverlap)
+            let _ = try iocp.accept(listenSocket: listenSocket, acceptSocket: acceptSocket, addressBuffer: addressBuffer, overlapped: &acceptOverlap)
         } else {
             let socket = completion.key
             guard let connectionState = connections[socket] else {
@@ -171,16 +171,28 @@ func tcpEchoServerExample() throws {
                     buffer.writerIndex = completion.bytes
                     buffer.readerIndex = 0
                     connections[socket] = .sending(buffer: buffer)
-                    try iocp.send(socket: socket, buffers: buffer.wsaBufForSending, flags: 0, overlapped: overlapped)
+                    var bytesSent: UInt32 = 0
+                    let result = try iocp.send(socket: socket, buffers: buffer.wsaBufForSending, bytesSent: &bytesSent, flags: 0, overlapped: overlapped)
+                    if result == .completed {
+                        print("Send completed synchronously")
+                    }
                 case .sending(let buffer):
                     buffer.readerIndex += completion.bytes
                     if buffer.count > 0 {
-                        try iocp.send(socket: socket, buffers: buffer.wsaBufForSending, flags: 0, overlapped: overlapped)
+                        var bytesSent: UInt32 = 0
+                        let result = try iocp.send(socket: socket, buffers: buffer.wsaBufForSending, bytesSent: &bytesSent, flags: 0, overlapped: overlapped)
+                        if result == .completed {
+                            print("Send completed synchronously")
+                        }
                         continue
                     }
                     buffer.resetIndices()
                     connections[socket] = .receiving(buffer: buffer)
-                    try iocp.receive(socket: socket, buffers: buffer.wsaBufForReceiving, flags: 0, overlapped: overlapped)
+                    var bytesReceived: UInt32 = 0
+                    let result = try iocp.receive(socket: socket, buffers: buffer.wsaBufForReceiving, bytesReceived: &bytesReceived, flags: 0, overlapped: overlapped)
+                    if result == .completed {
+                        print("Receive completed synchronously")
+                    }
             }
         }
     }

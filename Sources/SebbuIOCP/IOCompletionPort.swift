@@ -288,7 +288,7 @@ public final class IOCompletionPort: @unchecked Sendable {
         acceptSocket: SOCKET,
         addressBuffer: UnsafeMutableRawBufferPointer,
         overlapped: UnsafeMutablePointer<OVERLAPPED>
-    ) throws(IOCPError) {
+    ) throws(IOCPError) -> SubmissionResult {
         let AcceptEx = try loadAcceptEx(for: listenSocket)
         let addressSize = MemoryLayout<sockaddr_storage>.size + 16
         let bufferSize = Self.requiredAcceptExAddressBufferSize()
@@ -311,7 +311,9 @@ public final class IOCompletionPort: @unchecked Sendable {
             if err != WSA_IO_PENDING {
                 throw IOCPError.wsaError(err)
             }
+            return .enqueued
         }
+        return .completed
     }
 
     /// Finalizes a socket that has been accepted with `accept(listenSocket:acceptSocket:addressBuffer:overlapped:)`.
@@ -411,7 +413,7 @@ public final class IOCompletionPort: @unchecked Sendable {
         destination: UnsafePointer<sockaddr_storage>,
         destinationLength: Int,
         overlapped: UnsafeMutablePointer<OVERLAPPED>
-    ) throws(IOCPError) {
+    ) throws(IOCPError) -> SubmissionResult {
         let ConnectEx = try loadConnectEx(for: socket)
         let result: WindowsBool = destination.withMemoryRebound(to: sockaddr.self, capacity: 1) { destinationPointer in
             ConnectEx(socket, destinationPointer, Int32(destinationLength), nil, 0, nil, overlapped)
@@ -421,7 +423,9 @@ public final class IOCompletionPort: @unchecked Sendable {
             if err != WSA_IO_PENDING {
                 throw IOCPError.wsaError(err)
             }
+            return .enqueued
         }
+        return .completed
     }
 
     /// Finalizes a socket that has connected using `connect(socket:destination:destinationLength:overlapped:)`.
@@ -469,14 +473,17 @@ public final class IOCompletionPort: @unchecked Sendable {
     public final func send(
         socket: SOCKET,
         buffers: UnsafeBufferPointer<WSABUF>,
+        bytesSent: UnsafeMutablePointer<UInt32>?,
         flags: UInt32,
         overlapped: UnsafeMutablePointer<OVERLAPPED>
-    ) throws(IOCPError) {
-        let result = WSASend(socket, .init(mutating: buffers.baseAddress), DWORD(buffers.count), nil, flags, overlapped, nil)
+    ) throws(IOCPError) -> SubmissionResult {
+        let result = WSASend(socket, .init(mutating: buffers.baseAddress), DWORD(buffers.count), bytesSent, flags, overlapped, nil)
         if result == SOCKET_ERROR {
             let err = WSAGetLastError()
             if err != WSA_IO_PENDING { throw IOCPError.wsaError(WSAGetLastError()) }
+            return .enqueued
         }
+        return .completed
     }
 
     /// Starts an asynchronous datagram send operation to a specific destination address.
@@ -501,16 +508,19 @@ public final class IOCompletionPort: @unchecked Sendable {
     public final func send(
         socket: SOCKET,
         buffers: UnsafeBufferPointer<WSABUF>,
+        bytesSent: UnsafeMutablePointer<UInt32>?,
         flags: UInt32,
         address: UnsafePointer<sockaddr>,
         addressLength: Int,
         overlapped: UnsafeMutablePointer<OVERLAPPED>
-    ) throws(IOCPError) {
-        let result = WSASendTo(socket, .init(mutating: buffers.baseAddress), DWORD(buffers.count), nil, flags, address, Int32(addressLength), overlapped, nil)
+    ) throws(IOCPError) -> SubmissionResult {
+        let result = WSASendTo(socket, .init(mutating: buffers.baseAddress), DWORD(buffers.count), bytesSent, flags, address, Int32(addressLength), overlapped, nil)
         if result == SOCKET_ERROR {
             let err = WSAGetLastError()
             if err != WSA_IO_PENDING { throw IOCPError.wsaError(WSAGetLastError()) }
+            return .enqueued
         }
+        return .completed
     }
 
     /// Starts an asynchronous receive operation on a socket.
@@ -534,15 +544,18 @@ public final class IOCompletionPort: @unchecked Sendable {
     public final func receive(
         socket: SOCKET,
         buffers: UnsafeMutableBufferPointer<WSABUF>,
+        bytesReceived: UnsafeMutablePointer<UInt32>?,
         flags: UInt32,
         overlapped: UnsafeMutablePointer<OVERLAPPED>
-    ) throws(IOCPError) {
+    ) throws(IOCPError) -> SubmissionResult {
         var flags = flags
-        let result = WSARecv(socket, buffers.baseAddress, DWORD(buffers.count), nil, &flags, overlapped, nil)
+        let result = WSARecv(socket, buffers.baseAddress, DWORD(buffers.count), bytesReceived, &flags, overlapped, nil)
         if result == SOCKET_ERROR {
             let err = WSAGetLastError()
             if err != WSA_IO_PENDING { throw IOCPError.wsaError(WSAGetLastError()) }
+            return .enqueued
         }
+        return .completed
     }
 
     /// Starts an asynchronous receive-from operation on a datagram socket.
@@ -571,19 +584,22 @@ public final class IOCompletionPort: @unchecked Sendable {
     public final func receiveFrom(
         socket: SOCKET,
         buffers: UnsafeMutableBufferPointer<WSABUF>,
+        bytesReceived: UnsafeMutablePointer<UInt32>?,
         flags: UInt32,
         address: UnsafeMutablePointer<sockaddr_storage>,
         addressLength: UnsafeMutablePointer<Int32>,
         overlapped: UnsafeMutablePointer<OVERLAPPED>
-    ) throws(IOCPError) {
+    ) throws(IOCPError) -> SubmissionResult {
         var flags = flags
         let result = address.withMemoryRebound(to: sockaddr.self, capacity: 1) { addressPointer in
-            WSARecvFrom(socket, buffers.baseAddress, DWORD(buffers.count), nil, &flags, addressPointer, addressLength, overlapped, nil)
+            WSARecvFrom(socket, buffers.baseAddress, DWORD(buffers.count), bytesReceived, &flags, addressPointer, addressLength, overlapped, nil)
         }
         if result == SOCKET_ERROR {
             let err = WSAGetLastError()
             if err != WSA_IO_PENDING { throw IOCPError.wsaError(WSAGetLastError()) }
+            return .enqueued
         }
+        return .completed
     }
 
     /// Starts an asynchronous file read at a specific byte offset.
@@ -607,20 +623,23 @@ public final class IOCompletionPort: @unchecked Sendable {
     public final func readFile(
         handle: HANDLE,
         buffer: UnsafeMutableRawBufferPointer,
+        bytesRead: UnsafeMutablePointer<UInt32>?,
         offset: UInt64,
         overlapped: UnsafeMutablePointer<OVERLAPPED>
-    ) throws(IOCPError) {
+    ) throws(IOCPError) -> SubmissionResult {
         let offsetLow = DWORD(offset & 0xFFFFFFFF)
         let offsetHigh = DWORD((offset >> 32) & 0xFFFFFFFF)
         overlapped.pointee.Offset = offsetLow
         overlapped.pointee.OffsetHigh = offsetHigh
-        let result = ReadFile(handle, buffer.baseAddress, DWORD(buffer.count), nil, overlapped)
+        let result = ReadFile(handle, buffer.baseAddress, DWORD(buffer.count), bytesRead, overlapped)
         if !result {
             let error = GetLastError()
             if error != ERROR_IO_PENDING {
                 throw IOCPError.error(error)
             }
+            return .enqueued
         }
+        return .completed
     }
 
     /// Starts an asynchronous file write at a specific byte offset.
@@ -644,20 +663,23 @@ public final class IOCompletionPort: @unchecked Sendable {
     public final func writeFile(
         handle: HANDLE,
         buffer: UnsafeRawBufferPointer,
+        bytesWritten: UnsafeMutablePointer<UInt32>?,
         offset: UInt64,
         overlapped: UnsafeMutablePointer<OVERLAPPED>
-    ) throws(IOCPError) {
+    ) throws(IOCPError) -> SubmissionResult {
         let offsetLow = DWORD(offset & 0xFFFFFFFF)
         let offsetHigh = DWORD((offset >> 32) & 0xFFFFFFFF)
         overlapped.pointee.Offset = offsetLow
         overlapped.pointee.OffsetHigh = offsetHigh
-        let result = WriteFile(handle, buffer.baseAddress, DWORD(buffer.count), nil, overlapped)
+        let result = WriteFile(handle, buffer.baseAddress, DWORD(buffer.count), bytesWritten, overlapped)
         if !result {
             let error = GetLastError()
             if error != ERROR_IO_PENDING {
                 throw IOCPError.error(error)
             }
+            return .enqueued
         }
+        return .completed
     }
 
     /// Starts an asynchronous file transmission over a socket using `TransmitFile`.
@@ -685,14 +707,16 @@ public final class IOCompletionPort: @unchecked Sendable {
         numberOfBytesToWrite: Int = 0,
         numberOfBytesPerSend: Int = 0,
         overlapped: UnsafeMutablePointer<OVERLAPPED>
-    ) throws(IOCPError) {
+    ) throws(IOCPError) -> SubmissionResult {
         let result = TransmitFile(socket, file, DWORD(numberOfBytesToWrite), DWORD(numberOfBytesPerSend), overlapped, nil, 0)
         if !result {
             let error = GetLastError()
             if error != ERROR_IO_PENDING {
                 throw IOCPError.error(error)
             }
+            return .enqueued
         }
+        return .completed
     }
 
     /// Posts a user-defined completion packet to the completion port.
@@ -721,9 +745,10 @@ public final class IOCompletionPort: @unchecked Sendable {
         bytesTransferred: UInt32 = 0,
         key: UInt64 = 0,
         overlapped: UnsafeMutablePointer<OVERLAPPED>? = nil
-    ) throws(IOCPError) {
+    ) throws(IOCPError) -> SubmissionResult {
         let result = PostQueuedCompletionStatus(handle, bytesTransferred, key, overlapped)
         if !result { throw IOCPError.error(GetLastError()) }
+        return .enqueued
     }
 }
 
@@ -777,6 +802,16 @@ public extension IOCompletionPort {
             self.overlapped = overlapped
             self.status = status
         }
+    }
+
+    enum SubmissionResult: Sendable {
+        /// The IO request was completed immediately and the referenced resources (buffers etc.)
+        /// are modifiable by the caller. The exception is the OVERLAPPED pointer
+        case completed
+
+        /// The IO request was enqueued for processing and none of the referenced resources (buffers etc.)
+        /// shall be modified before the corresponding completion has been dequeud from `IOCompletionPort.wait()`
+        case enqueued
     }
 }
 #else
@@ -945,6 +980,16 @@ public extension IOCompletionPort {
             self.overlapped = overlapped
             self.status = status
         }
+    }
+
+    enum SubmissionResult: Sendable {
+        /// The IO request was completed immediately and the referenced resources (buffers etc.)
+        /// are modifiable by the caller. The exception is the OVERLAPPED pointer
+        case completed
+
+        /// The IO request was enqueued for processing and none of the referenced resources (buffers etc.)
+        /// shall be modified before the corresponding completion has been dequeud from `IOCompletionPort.wait()`
+        case enqueued
     }
 }
 #endif

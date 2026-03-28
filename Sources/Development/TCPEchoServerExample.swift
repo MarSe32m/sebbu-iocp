@@ -1,3 +1,4 @@
+#if os(Windows)
 import SebbuIOCP
 import Foundation
 import WinSDK
@@ -197,3 +198,4 @@ func tcpEchoServerExample() throws {
         }
     }
 }
+#endif

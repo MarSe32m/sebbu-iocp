@@ -5,6 +5,12 @@ import PackageDescription
 
 let package = Package(
     name: "sebbu-iocp",
+    platforms: [
+        .macOS(.v13),
+        .iOS(.v16),
+        .watchOS(.v10),
+        .tvOS(.v16)
+    ],
     products: [
         .library(
             name: "SebbuIOCP",
@@ -15,7 +21,7 @@ let package = Package(
         .target(
             name: "SebbuIOCP",
             linkerSettings: [
-                .linkedLibrary("ws2_32")
+                .linkedLibrary("ws2_32", .when(platforms: [.windows]))
             ]
         ),
         .executableTarget(

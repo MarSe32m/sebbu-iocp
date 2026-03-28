@@ -891,8 +891,8 @@ public final class IOCompletionPort: Sendable {
 
     /// Corresponds to WSASendTo
     public final func send(
-        socket: SOCKET,
-        buffers: UnsafeBufferPointer<WSABUF>,
+        socket: CInt,
+        buffers: UnsafeBufferPointer<UnsafeRawBufferPointer>,
         flags: UInt32,
         address: UnsafePointer<sockaddr>,
         addressLength: Int,
@@ -903,7 +903,7 @@ public final class IOCompletionPort: Sendable {
 
     /// Corresponds to WSARecv
     public final func receive(
-        socket: SOCKET,
+        socket: CInt,
         buffers: UnsafeMutableBufferPointer<UnsafeRawBufferPointer>,
         flags: UInt32,
         overlapped: UnsafeMutableRawPointer
@@ -913,7 +913,7 @@ public final class IOCompletionPort: Sendable {
 
     /// Corresponds to WSARecvFrom
     public final func receiveFrom(
-        socket: SOCKET,
+        socket: CInt,
         buffers: UnsafeMutableBufferPointer<UnsafeRawBufferPointer>,
         flags: UInt32,
         address: UnsafeMutablePointer<sockaddr_storage>,
@@ -925,7 +925,7 @@ public final class IOCompletionPort: Sendable {
 
     /// Corresponds to ReadFile
     public final func readFile(
-        handle: HANDLE,
+        handle: CInt,
         buffer: UnsafeMutableRawBufferPointer,
         offset: UInt64,
         overlapped: UnsafeMutableRawPointer
@@ -935,7 +935,7 @@ public final class IOCompletionPort: Sendable {
 
     /// Corresponds to WriteFile
     public final func writeFile(
-        handle: HANDLE,
+        handle: CInt,
         buffer: UnsafeRawBufferPointer,
         offset: UInt64,
         overlapped: UnsafeMutableRawPointer
@@ -945,8 +945,8 @@ public final class IOCompletionPort: Sendable {
 
     /// Corresponds to TransmitFile
     public final func transmitFile(
-        socket: SOCKET,
-        file: HANDLE,
+        socket: CInt,
+        file: CInt,
         numberOfBytesToWrite: Int = 0,
         numberOfBytesPerSend: Int = 0,
         overlapped: UnsafeMutableRawPointer

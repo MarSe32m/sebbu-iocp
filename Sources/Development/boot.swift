@@ -24,9 +24,11 @@ func test() {
 @main
 struct Driver {
     public static func main() throws {
+        #if os(Windows)
         try readFileExample(usingWaitMany: true)
         try eventloopExample()
         try tcpEchoServerExample()
+        #endif
         test()
         print("?")
         Thread.sleep(forTimeInterval: 2.1)

@@ -1,3 +1,4 @@
+#if os(Windows)
 import Synchronization
 import SebbuIOCP
 import Foundation
@@ -71,3 +72,4 @@ public final class Eventloop: Sendable {
         }
     }
 }
+#endif

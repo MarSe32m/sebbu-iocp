@@ -1,3 +1,4 @@
+#if os(Windows)
 import SebbuIOCP
 import WinSDK
 import Foundation
@@ -65,3 +66,4 @@ func readFileExample(usingWaitMany: Bool) throws {
     
     print("Reading done! Bytes read: \(offset)")
 }
+#endif
